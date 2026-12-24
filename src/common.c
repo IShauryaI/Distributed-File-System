@@ -318,7 +318,7 @@ static int list_for_archive(FILE *list, char *path, size_t root_size, const char
         if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0 || strncmp(name, ".tmp", 4) == 0 || strchr(name, '\n') ||
             size + strlen(name) + 2 > PATH_SIZE)
             continue;
-        sprintf(path + size, "/%s", name);
+        snprintf(path + size, PATH_SIZE - size, "/%s", name);
         if (lstat(path, &info) == 0) {
             if (S_ISDIR(info.st_mode))
                 found += list_for_archive(list, path, root_size, ext, depth + 1);
