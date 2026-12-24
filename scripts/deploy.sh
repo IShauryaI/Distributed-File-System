@@ -112,53 +112,13 @@ build_project() {
 
 # Start servers in background
 start_servers_background() {
-    log "Starting DFS servers in background..."
-    
-    # Ensure log directory exists
-    mkdir -p "$LOG_DIR"
-    
-    # Start S2, S3, S4 first
-    for server in S2 S3 S4; do
-        port=$((5000 + ${server#S}))
-        log "Starting $server on port $port..."
-        
-        nohup "$BIN_DIR/$server" $port > "$LOG_DIR/${server,,}.log" 2>&1 &
-        echo $! > "$LOG_DIR/${server,,}.pid"
-        
-        sleep 1
-    done
-    
-    # Start S1 (main server)
-    log "Starting S1 (main server) on port 5001..."
-    nohup "$BIN_DIR/S1" 5001 127.0.0.1 5002 127.0.0.1 5003 127.0.0.1 5004 > "$LOG_DIR/s1.log" 2>&1 &
-    echo $! > "$LOG_DIR/s1.pid"
-    
-    sleep 2
-    
-    # Verify servers are running
-    verify_servers
+    log "Starting the servers and the monitor that restarts them..."
+    "$PROJECT_ROOT/scripts/monitor.sh" start
 }
 
 # Verify servers are running
 verify_servers() {
-    log "Verifying server status..."
-    
-    local failed=0
-    for port in 5001 5002 5003 5004; do
-        if netstat -tuln 2>/dev/null | grep -q ":$port " || ss -tuln 2>/dev/null | grep -q ":$port "; then
-            success "Server on port $port: Running"
-        else
-            error "Server on port $port: Not running"
-            failed=1
-        fi
-    done
-    
-    if [ $failed -eq 0 ]; then
-        success "All servers are running successfully!"
-    else
-        error "Some servers failed to start. Check logs in $LOG_DIR/"
-        return 1
-    fi
+    "$PROJECT_ROOT/scripts/monitor.sh" status
 }
 
 # Streamlit deployment with existing environment
@@ -223,25 +183,7 @@ deploy_development() {
 # Stop all services
 stop_services() {
     log "Stopping all DFS services..."
-    
-    # Stop servers using PID files
-    for pidfile in "$LOG_DIR"/*.pid; do
-        if [ -f "$pidfile" ]; then
-            pid=$(cat "$pidfile")
-            if kill -0 "$pid" 2>/dev/null; then
-                log "Stopping process $pid..."
-                kill "$pid"
-                rm "$pidfile"
-            fi
-        fi
-    done
-    
-    # Additional cleanup
-    pkill -f "S[1-4]" 2>/dev/null || true
-    pkill -f "s25client" 2>/dev/null || true
-    pkill -f "streamlit" 2>/dev/null || true
-    
-    success "All services stopped."
+    "$PROJECT_ROOT/scripts/monitor.sh" stop
 }
 
 # Show status
@@ -299,6 +241,11 @@ main() {
     
     log "Starting DFS deployment (type: $deployment_type)"
     
+    case "$deployment_type" in
+        stop) stop_services; exit 0 ;;
+        status) show_status; exit 0 ;;
+    esac
+
     # Initial setup
     check_dependencies
     setup_storage

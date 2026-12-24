@@ -28,29 +28,10 @@ class DFSManager:
     def start_servers(self):
         """Start all DFS servers"""
         try:
-            # Start backend servers first
-            subprocess.Popen([str(self.bin_dir / "S2"), "5002"], 
-                           stdout=open(self.logs_dir / "s2.log", "w"),
-                           stderr=subprocess.STDOUT)
-            time.sleep(1)
-            
-            subprocess.Popen([str(self.bin_dir / "S3"), "5003"],
-                           stdout=open(self.logs_dir / "s3.log", "w"), 
-                           stderr=subprocess.STDOUT)
-            time.sleep(1)
-            
-            subprocess.Popen([str(self.bin_dir / "S4"), "5004"],
-                           stdout=open(self.logs_dir / "s4.log", "w"),
-                           stderr=subprocess.STDOUT)
-            time.sleep(1)
-            
-            # Start main server
-            subprocess.Popen([str(self.bin_dir / "S1"), "5001", "127.0.0.1", "5002", 
-                            "127.0.0.1", "5003", "127.0.0.1", "5004"],
-                           stdout=open(self.logs_dir / "s1.log", "w"),
-                           stderr=subprocess.STDOUT)
-            time.sleep(2)
-            
+            result = subprocess.run([str(self.base_dir / "scripts" / "monitor.sh"), "start"], capture_output=True, text=True, timeout=30)
+            if result.returncode != 0:
+                st.error(result.stdout)
+                return False
             return True
         except Exception as e:
             st.error(f"Failed to start servers: {e}")
@@ -59,7 +40,7 @@ class DFSManager:
     def stop_servers(self):
         """Stop all DFS servers"""
         try:
-            subprocess.run(["pkill", "-f", "S[1-4]"], check=False)
+            subprocess.run([str(self.base_dir / "scripts" / "monitor.sh"), "stop"], check=False)
             time.sleep(2)
             return True
         except Exception as e:
@@ -132,12 +113,12 @@ class DFSManager:
                         if not data:
                             break
                         response += data
-                        if any(marker in response for marker in ["OK", "ERR|"]):
+                        if response.endswith("\n"):
                             break
                     except socket.timeout:
                         break
                 
-                if "OK" in response:
+                if response.strip() == "OK":
                     return f"✅ Successfully uploaded {num_files} files to {destination}"
                 else:
                     return f"❌ Upload failed: {response}"

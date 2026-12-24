@@ -1,0 +1,31 @@
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: make
+      - name: Tests
+        run: make test
+        timeout-minutes: 4
+      - name: Tests with the memory checker
+        run: |
+          make sanitize SAN=address
+          DFS_BIN=$PWD/bin-address python3 tests/test_dfs.py
+      - name: Benchmark on Linux
+        run: make benchmark
+        timeout-minutes: 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-linux
+          path: results/benchmark.json
