@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <pthread.h>
 #include <signal.h>
 #include <spawn.h>
@@ -301,30 +302,34 @@ int send_names(int socket, const char *root, const char *dir, const char *ext, c
     return result;
 }
 
-static int list_for_archive(FILE *list, const char *root, const char *dir, const char *ext, int depth)
+/* Lists matching files below "path", which is one shared buffer that grows and shrinks.
+   Deep folders therefore use very little of a thread's small stack. */
+static int list_for_archive(FILE *list, char *path, size_t root_size, const char *ext, int depth)
 {
-    char folder[PATH_SIZE], inside[PATH_SIZE], full[PATH_SIZE];
+    DIR *folder = depth > 200 ? NULL : opendir(path);
+    if (!folder)
+        return 0;
+    size_t size = strlen(path);
     int found = 0;
-    if (depth > 64 || join(folder, sizeof folder, root, dir) != 0)
-        return 0;
-    DIR *open_folder = opendir(folder);
-    if (!open_folder)
-        return 0;
     struct dirent *entry;
-    while ((entry = readdir(open_folder))) {
+    while ((entry = readdir(folder))) {
         const char *name = entry->d_name;
         struct stat info;
         if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0 || strncmp(name, ".tmp", 4) == 0 || strchr(name, '\n') ||
-            join(inside, sizeof inside, dir, name) != 0 || join(full, sizeof full, root, inside) != 0 || lstat(full, &info) != 0)
+            size + strlen(name) + 2 > PATH_SIZE)
             continue;
-        if (S_ISDIR(info.st_mode))
-            found += list_for_archive(list, root, inside, ext, depth + 1);
-        else if (S_ISREG(info.st_mode) && strcmp(file_ext(name), ext) == 0) {
-            fprintf(list, "%s\n", inside);
-            found++;
+        sprintf(path + size, "/%s", name);
+        if (lstat(path, &info) == 0) {
+            if (S_ISDIR(info.st_mode))
+                found += list_for_archive(list, path, root_size, ext, depth + 1);
+            else if (S_ISREG(info.st_mode) && strcmp(file_ext(name), ext) == 0) {
+                fprintf(list, ".%s\n", path + root_size);
+                found++;
+            }
         }
+        path[size] = '\0';
     }
-    closedir(open_folder);
+    closedir(folder);
     return found;
 }
 
@@ -337,7 +342,9 @@ int make_archive(const char *root, const char *ext, unsigned long long *size)
         return -1;
     int tar_file = open_temporary(root, tar_path, sizeof tar_path);
     FILE *list = fdopen(list_file, "w");
-    int found = list ? list_for_archive(list, root, ".", ext, 0) : 0;
+    char path[PATH_SIZE];
+    snprintf(path, sizeof path, "%s", root);
+    int found = list ? list_for_archive(list, path, strlen(root), ext, 0) : 0;
     int ready = list && fclose(list) == 0 && tar_file >= 0 && found > 0;
     if (ready) {
         char *command[] = {"tar", "-cf", tar_path, "-C", (char *)root, "-T", list_path, NULL};
@@ -363,9 +370,12 @@ int make_archive(const char *root, const char *ext, unsigned long long *size)
 
 /* ---------- running a server ---------- */
 
-static void set_timeouts(int fd)
+static void prepare_socket(int fd)
 {
     struct timeval limit = {IDLE_SECONDS, 0};
+    int yes = 1;
+    /* Send small messages at once. Otherwise Linux can hold them for 40 ms. */
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof limit);
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof limit);
 }
@@ -388,7 +398,7 @@ int connect_to(const char *host, int port, int tries)
         if (fd < 0)
             continue;
         if (connect(fd, (struct sockaddr *)&address, sizeof address) == 0) {
-            set_timeouts(fd);
+            prepare_socket(fd);
             return fd;
         }
         close(fd);
@@ -417,7 +427,7 @@ static void *client_thread(void *argument)
 {
     Job job = *(Job *)argument;
     free(argument);
-    set_timeouts(job.fd);
+    prepare_socket(job.fd);
     job.handle(job.fd);
     close(job.fd);
     leave();
