@@ -63,7 +63,7 @@ There is also a small web page: run `make setup-streamlit-env`, then `streamlit_
 ## Tests
 
 ```bash
-make test                    # 12 tests that start real servers in a temporary folder
+make test                    # 14 tests that start real servers in a temporary folder
 make sanitize SAN=address    # build with the memory checker
 make sanitize SAN=thread     # build with the data race checker
 make benchmark

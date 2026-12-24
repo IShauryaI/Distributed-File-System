@@ -1,4 +1,5 @@
 """Run with: make test"""
+import faulthandler
 import io
 import os
 import signal
@@ -74,6 +75,15 @@ class DfsTests(unittest.TestCase):
                 with tarfile.open(fileobj=io.BytesIO(c.file.read(int(size)))) as tar:
                     self.assertEqual(got, name)
                     self.assertEqual(tar.extractfile(f"./tar/x y/{inside}").read(), data)
+
+    def test_very_deep_folders(self):
+        deep = "/".join(["d"] * 180)
+        for ext in ("c", "pdf"):
+            self.assertEqual(self.dfs.put(f"~S1/{deep}", (f"deep.{ext}", b"far down")), "OK")
+            with self.dfs.connect() as c:
+                size = int(c.ask(f"DOWNTAR|.{ext}").split("|")[2])
+                with tarfile.open(fileobj=io.BytesIO(c.file.read(size))) as tar:
+                    self.assertEqual(tar.extractfile(f"./{deep}/deep.{ext}").read(), b"far down")
 
     def test_cannot_leave_the_storage_folders(self):
         private = self.dfs.home / "private"
@@ -176,4 +186,5 @@ class DfsTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    faulthandler.dump_traceback_later(150, exit=True)  # Show where a stuck test is
     unittest.main(verbosity=2)
