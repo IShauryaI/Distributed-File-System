@@ -1,0 +1,22 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: make
+      - run: make test
+      - name: Tests with the memory checker
+        run: |
+          make sanitize SAN=address
+          DFS_BIN=$PWD/bin-address python3 tests/test_dfs.py
+      - name: Benchmark on Linux
+        run: make benchmark
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-linux
+          path: results/benchmark.json
