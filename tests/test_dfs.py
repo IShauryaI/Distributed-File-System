@@ -39,6 +39,10 @@ class DfsTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.dfs.close()
 
+    def assertSameFile(self, got, wanted):
+        """Compare files without printing megabytes of data when they differ."""
+        self.assertTrue(got == wanted, f"got {len(got) if got is not None else 'no'} bytes, wanted {len(wanted)}")
+
     def test_every_type_goes_to_its_server_and_comes_back(self):
         for folder in ("~S1/basic/a", "~S1/basic/b/", "~S1", "~S1/"):
             for number, ext in enumerate(TYPES, 1):
@@ -46,14 +50,14 @@ class DfsTests(unittest.TestCase):
                 self.assertEqual(self.dfs.put(folder, (f"f.{ext}", data)), "OK", folder)
                 inside = folder[3:].strip("/")
                 self.assertTrue((self.dfs.home / f"S{number}" / inside / f"f.{ext}").is_file(), (folder, ext))
-                self.assertEqual(self.dfs.get(f"~S1/{inside}/f.{ext}"), data)
+                self.assertSameFile(self.dfs.get(f"~S1/{inside}/f.{ext}"), data)
 
     def test_empty_and_large_files(self):
         for size in (0, 30_000_000):
             data = os.urandom(size)
             self.assertEqual(self.dfs.put("~S1/sizes", ("x.pdf", data), ("y.c", data)), "OK")
-            self.assertEqual(self.dfs.get("~S1/sizes/x.pdf"), data)
-            self.assertEqual(self.dfs.get("~S1/sizes/y.c"), data)
+            self.assertSameFile(self.dfs.get("~S1/sizes/x.pdf"), data)
+            self.assertSameFile(self.dfs.get("~S1/sizes/y.c"), data)
 
     def test_list_delete_and_two_file_download(self):
         self.dfs.put("~S1/list", ("b.c", b"1"), ("a.c", b"2"), ("d.pdf", b"3"))
@@ -122,12 +126,12 @@ class DfsTests(unittest.TestCase):
                 data = [bytes([65 + i]) * 400_000 for i in range(6)]
                 self.assertEqual(together(6, lambda i: self.dfs.put(f"~S1/user{i}/{round_}", (f"report.{ext}", data[i]))), ["OK"] * 6)
                 for i in range(6):
-                    self.assertEqual(self.dfs.get(f"~S1/user{i}/{round_}/report.{ext}"), data[i])
+                    self.assertSameFile(self.dfs.get(f"~S1/user{i}/{round_}/report.{ext}"), data[i])
 
     def test_same_path_keeps_one_whole_file(self):
         data = [bytes([65 + i]) * 400_000 for i in range(8)]
         self.assertEqual(together(8, lambda i: self.dfs.put("~S1/shared", ("same.txt", data[i]))), ["OK"] * 8)
-        self.assertIn(self.dfs.get("~S1/shared/same.txt"), data)
+        self.assertTrue(self.dfs.get("~S1/shared/same.txt") in data, "the file is not any of the uploads")
 
     def test_half_finished_upload_leaves_the_old_file(self):
         for ext in ("c", "pdf"):
