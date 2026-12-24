@@ -30,11 +30,13 @@ static int store(Conn *c, char *rest)
     return result < 0 ? -1 : send_line(c->fd, result == 0 ? "OK" : "ERR|disk error");
 }
 
-static int send_open(int fd, int file, unsigned long long size)
+/* "size" is a pointer because the caller opens the file in the same call, and C may
+   work out the arguments in any order. Passing the value sent empty files on Linux. */
+static int send_open(int fd, int file, const unsigned long long *size)
 {
     if (file < 0)
         return send_line(fd, "ERR|not found");
-    int result = send_line(fd, "OK|%llu", size) == 0 ? send_open_file(fd, file, size) : -1;
+    int result = send_line(fd, "OK|%llu", *size) == 0 ? send_open_file(fd, file, *size) : -1;
     close(file);
     return result;
 }
@@ -56,11 +58,11 @@ static void handle(int fd)
         if (strcmp(line, "STORE") == 0)
             result = store(&c, rest);
         else if (strcmp(line, "FETCH") == 0)
-            result = send_open(fd, allowed ? open_stored(root, rest, &size) : -1, size);
+            result = send_open(fd, allowed ? open_stored(root, rest, &size) : -1, &size);
         else if (strcmp(line, "DELETE") == 0)
             result = send_line(fd, allowed && delete_stored(root, rest) == 0 ? "OK" : "ERR|not found");
         else if (strcmp(line, "TAR") == 0)
-            result = send_open(fd, make_archive(root, FILE_EXT, &size), size);
+            result = send_open(fd, make_archive(root, FILE_EXT, &size), &size);
         else if (strcmp(line, "LIST") == 0) {
             if (safe_path(rest))
                 result = send_names(fd, root, rest, FILE_EXT, "NAME|");
