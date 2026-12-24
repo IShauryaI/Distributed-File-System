@@ -11,17 +11,18 @@ client ──► S1  main server, keeps .c files      port 5001
 
 ## Results
 
-Measured with `make benchmark` on one computer (macOS, 14 cores) with 10 KB files. The full output is in [results/benchmark.json](results/benchmark.json).
+Measured with `make benchmark` using 10 KB files. The Linux run is a shared 4-core test machine on GitHub. The Mac has 14 cores and its full output is in [results/benchmark.json](results/benchmark.json).
 
-| Test | Result |
-|---|---|
-| 500 clients connected at once, 7,500 uploads each downloaded again and checked byte by byte | 7,500 of 7,500 correct |
-| Response time in that test | Typically 1.5 ms, 95% within 3.9 ms, slowest 18.4 ms |
-| 500 clients all starting at the same moment | 1,500 of 1,500 correct, typically 107 ms |
-| Time until a crashed server answers again, 24 crashes | Typically 0.17 s, slowest 0.22 s |
-| Uploads while the text server was crashed 10 times | 1,845 of 1,846 accepted, 1 reported as failed, 0 accepted files lost |
+| Test | Linux | Mac |
+|---|---|---|
+| 500 clients connected at once, 7,500 uploads each downloaded again and checked byte by byte | 7,500 correct | 7,500 correct |
+| Response time in that test: typical, 95% within, slowest | 0.2 ms, 15.9 ms, 137 ms | 1.5 ms, 3.9 ms, 18.4 ms |
+| 500 clients all starting at the same moment | 1,500 of 1,500 correct | 1,500 of 1,500 correct |
+| 1,000 clients all starting at the same moment | 3,000 of 3,000 correct | 2,569 of 3,000 correct |
+| Time until a crashed server answers again, typical | 0.16 s | 0.17 s |
+| Accepted files lost while the text server was crashed 10 times | 0 | 0 |
 
-The client and all servers ran on the same computer, so these numbers do not include network delay. With 1,000 clients starting at the same moment, some connections are refused because the operating system limits how many can wait in line.
+The client and all servers ran on the same computer, so these numbers do not include network delay. On a Mac, the operating system refuses some connections when 1,000 clients start together, because it limits how many can wait in line.
 
 ## Run it
 
