@@ -1,0 +1,59 @@
+{
+  "machine": "Darwin arm64, 14 cores, client and servers on one computer",
+  "file_size_bytes": 10000,
+  "one_client_download_ms": 0.1,
+  "steady_500_connected": {
+    "clients": 500,
+    "rounds": 3,
+    "round_trips_ok": 7500,
+    "round_trips_total": 7500,
+    "wrong_bytes": 0,
+    "typical_ms": 1.5,
+    "p95_ms": 3.9,
+    "max_ms": 18.4
+  },
+  "same_moment": [
+    {
+      "clients": 100,
+      "rounds": 3,
+      "round_trips_ok": 300,
+      "round_trips_total": 300,
+      "wrong_bytes": 0,
+      "typical_ms": 31.3,
+      "p95_ms": 41.9,
+      "max_ms": 51.6
+    },
+    {
+      "clients": 500,
+      "rounds": 3,
+      "round_trips_ok": 1500,
+      "round_trips_total": 1500,
+      "wrong_bytes": 0,
+      "typical_ms": 107.4,
+      "p95_ms": 153.4,
+      "max_ms": 164.5
+    },
+    {
+      "clients": 1000,
+      "rounds": 3,
+      "round_trips_ok": 2569,
+      "round_trips_total": 3000,
+      "wrong_bytes": 0,
+      "typical_ms": 205.7,
+      "p95_ms": 339.7,
+      "max_ms": 438.6
+    }
+  ],
+  "recovery": {
+    "crashes": 24,
+    "typical_ms": 170,
+    "slowest_ms": 221
+  },
+  "uploads_during_crashes": {
+    "crashes": 10,
+    "uploads": 1846,
+    "accepted": 1845,
+    "reported_as_failed": 1,
+    "accepted_but_lost": 0
+  }
+}

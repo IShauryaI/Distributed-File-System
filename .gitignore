@@ -1,13 +1,10 @@
 # Binaries and executables
 /bin/
+/bin-thread/
+/bin-address/
 *.exe
 *.out
 *.app
-S1
-S2
-S3
-S4
-s25client
 
 # Object files
 *.o
