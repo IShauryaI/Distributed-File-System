@@ -9,6 +9,12 @@ client ──► S1  main server, keeps .c files      port 5001
             └─► S4  keeps .zip files            port 5004
 ```
 
+## Screenshot
+
+![The web page, with all four servers running](docs/screenshots/web-page.png)
+
+*The web page, with all four servers running*
+
 ## Results
 
 Measured with `make benchmark` using 10 KB files. The Linux run is a shared 4-core test machine on GitHub. The Mac has 14 cores and its full output is in [results/benchmark.json](results/benchmark.json).
